@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bexe Studio</title>
+<style>
+:root {
+  --bg: #0f1115;
+  --panel: #181b22;
+  --panel2: #11141a;
+  --border: #2b3040;
+  --text: #e8eaf0;
+  --muted: #8b93a7;
+  --accent: #f59e0b;
+  --ok: #22c55e;
+  --err: #ef4444;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+header h1 { font-size: 18px; color: var(--accent); }
+header p { font-size: 12px; color: var(--muted); }
+.hright { display: flex; align-items: center; gap: 10px; }
+.pill {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--muted);
+}
+.pill.ready { color: var(--ok); border-color: rgba(34, 197, 94, 0.4); }
+.pill.busy { color: var(--accent); border-color: rgba(245, 158, 11, 0.4); }
+.bar, .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+input[type="text"], select {
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  outline: none;
+}
+input[type="text"] { flex: 1; min-width: 160px; }
+input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+select { min-width: 200px; }
+button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.primary { background: var(--accent); color: #1a1100; border-color: var(--accent); font-weight: 600; }
+button.stop { color: var(--err); }
+.tabs { display: flex; gap: 6px; }
+.tab { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tab.active { background: var(--panel2); border-color: var(--accent); color: var(--accent); }
+main {
+  flex: 1;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+}
+.pane {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.pane.active { display: flex; }
+textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: var(--panel2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: none;
+  white-space: pre;
+  outline: none;
+}
+.hint { font-size: 12px; color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
+.field label, .check { font-size: 12px; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+#msg { font-size: 13px; color: var(--muted); }
+#msg.err { color: var(--err); }
+#msg.good { color: var(--ok); }
+#consoleBox {
+  height: 160px;
+  overflow: auto;
+  background: #07080b;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  color: #c9d1e0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Bexe Studio</h1>
+      <p id="info">Chargement...</p>
+    </div>
+    <div class="hright">
+      <span id="envPill" class="pill">Python portable : ...</span>
+      <button id="prepareBtn" class="primary" hidden>Préparer Python</button>
+    </div>
+  </header>
+
+  <section class="bar">
+    <select id="appSelect"></select>
+    <input type="text" id="newName" placeholder="Nom d'une nouvelle application (lettres, chiffres, - ou _)">
+    <button id="newBtn">Créer</button>
+    <button id="folderBtn">Ouvrir le dossier</button>
+    <button id="undoBtn">Version précédente</button>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="py">Python</button>
+    <button class="tab" data-tab="html">HTML</button>
+    <button class="tab" data-tab="reqs">Bibliothèques</button>
+    <button class="tab" data-tab="opts">Options</button>
+    <button class="tab" data-tab="ai">IA</button>
+  </nav>
+
+  <main>
+    <div class="pane active" id="pane-py">
+      <textarea id="pyText" spellcheck="false"></textarea>
+      <p class="hint">La ligne HTML_PAGE = &#123;&#123;HTML_PAGE&#125;&#125; est remplacée par le contenu de l'onglet HTML au lancement.</p>
+    </div>
+    <div class="pane" id="pane-html">
+      <textarea id="htmlText" spellcheck="false"></textarea>
+    </div>
+    <div class="pane" id="pane-reqs">
+      <textarea id="reqsText" spellcheck="false"></textarea>
+      <p class="hint">Un paquet pip par ligne. Les nouveaux paquets sont installés automatiquement au prochain lancement.</p>
+    </div>
+    <div class="pane" id="pane-opts">
+      <p class="hint">Ces options servent seulement quand tu exportes le projet vers Bexe pour en faire un vrai .exe.</p>
+      <div class="field">
+        <label for="hiddenInput">Hidden imports (séparés par des virgules)</label>
+        <input type="text" id="hiddenInput">
+      </div>
+      <div class="field">
+        <label for="extraInput">Arguments PyInstaller en plus</label>
+        <input type="text" id="extraInput">
+      </div>
+      <label class="check"><input type="checkbox" id="onefileChk" checked> Un seul fichier (--onefile)</label>
+      <label class="check"><input type="checkbox" id="windowedChk" checked> Sans console (--windowed)</label>
+    </div>
+    <div class="pane" id="pane-ai">
+      <label class="hint" for="changeText">Ce que je veux (nouvelle application) ou ce que je veux changer (application existante)</label>
+      <textarea id="changeText" spellcheck="false" style="flex: 0 0 90px; white-space: pre-wrap; font-family: inherit"></textarea>
+      <div class="actions">
+        <button id="askBtn" class="primary">Demande IA</button>
+        <span class="hint">Copie la demande : colle-la à ton IA.</span>
+      </div>
+      <label class="hint" for="aiText">Réponse de l'IA (format BEXE)</label>
+      <textarea id="aiText" spellcheck="false" placeholder="Colle ici toute la réponse de l'IA, puis clique sur Remplir"></textarea>
+      <div class="actions">
+        <button id="aiApplyBtn" class="primary">Remplir depuis la réponse</button>
+      </div>
+    </div>
+  </main>
+
+  <section class="actions">
+    <button id="saveBtn">Enregistrer</button>
+    <button id="runBtn" class="primary" disabled>Lancer</button>
+    <button id="stopBtn" class="stop" disabled>Arrêter</button>
+    <button id="askTopBtn">Demande IA</button>
+    <button id="replyTopBtn">Réponse IA</button>
+    <button id="exportBtn">Copier pour Bexe (créer l'EXE)</button>
+    <span id="msg"></span>
+  </section>
+
+  <section class="actions">
+    <button id="copyConsoleBtn">Copier la console</button>
+  </section>
+  <pre id="consoleBox"></pre>
+</div>
+
+<script>
+const NL = String.fromCharCode(10);
+const NAME_OK = /^[A-Za-z0-9_-]{1,40}$/;
+const state = {
+  ready: false,
+  starting: false,
+  app: "",
+  apps: [],
+  epoch: -1,
+  next: 0,
+  polling: false,
+  timer: null,
+  saveTimer: null
+};
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function setMsg(text, kind) {
+  const box = $("msg");
+  box.textContent = text;
+  box.className = kind ? kind : "";
+}
+
+async function api(name, ...args) {
+  const res = await window.pywebview.api[name](...args);
+  if (!res) {
+    throw new Error("Réponse vide : " + name);
+  }
+  if (!res.ok) {
+    throw new Error(res.error);
+  }
+  return res.data;
+}
+
+function collect() {
+  return {
+    py: $("pyText").value,
+    html: $("htmlText").value,
+    reqs: $("reqsText").value,
+    config: {
+      hidden: $("hiddenInput").value,
+      extra: $("extraInput").value,
+      onefile: $("onefileChk").checked,
+      windowed: $("windowedChk").checked
+    }
+  };
+}
+
+function fill(data) {
+  $("pyText").value = data.py;
+  $("htmlText").value = data.html;
+  $("reqsText").value = data.reqs;
+  $("hiddenInput").value = data.config.hidden;
+  $("extraInput").value = data.config.extra;
+  $("onefileChk").checked = data.config.onefile;
+  $("windowedChk").checked = data.config.windowed;
+}
+
+function refreshApps(names, current) {
+  state.apps = names;
+  const select = $("appSelect");
+  select.innerHTML = "";
+  names.forEach((name) => {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    select.appendChild(option);
+  });
+  select.value = current;
+}
+
+async function loadApp(name) {
+  const data = await api("load_app", name);
+  state.app = name;
+  fill(data);
+  $("appSelect").value = name;
+}
+
+async function saveCurrent() {
+  if (!state.app) {
+    return;
+  }
+  await api("save_app", state.app, collect());
+}
+
+function showTab(id) {
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.classList.toggle("active", tab.dataset.tab === id);
+  });
+  document.querySelectorAll(".pane").forEach((pane) => {
+    pane.classList.toggle("active", pane.id === "pane-" + id);
+  });
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    let done = false;
+    try {
+      done = document.execCommand("copy");
+    } catch (e2) {
+      done = false;
+    }
+    document.body.removeChild(ta);
+    return done;
+  }
+}
+
+async function guarded(action) {
+  try {
+    await action();
+  } catch (e) {
+    setMsg(e && e.message ? e.message : String(e), "err");
+  }
+}
+
+async function onSelectApp() {
+  const wanted = $("appSelect").value;
+  if (wanted === state.app) {
+    return;
+  }
+  await saveCurrent();
+  await loadApp(wanted);
+  setMsg("", "");
+}
+
+async function onNew() {
+  const name = $("newName").value.trim();
+  if (!NAME_OK.test(name)) {
+    setMsg("Nom invalide : lettres, chiffres, - ou _ (sans espaces).", "err");
+    return;
+  }
+  await saveCurrent();
+  await api("new_app", name);
+  const s = await api("get_state");
+  refreshApps(s.apps, name);
+  await loadApp(name);
+  $("newName").value = "";
+  showTab("py");
+  setMsg("Application créée : " + name, "good");
+}
+
+async function onSave() {
+  await saveCurrent();
+  setMsg("Enregistré.", "good");
+}
+
+async function onRun() {
+  await saveCurrent();
+  const r = await api("run_app", state.app);
+  if (r.reqs !== $("reqsText").value) {
+    $("reqsText").value = r.reqs;
+  }
+  if (r.added.length > 0) {
+    setMsg("Bibliothèques ajoutées : " + r.added.join(", "), "good");
+  } else {
+    setMsg("Lancement...", "");
+  }
+}
+
+async function onUndo() {
+  await saveCurrent();
+  const data = await api("undo_app", state.app);
+  fill(data);
+  setMsg("Version précédente restaurée. Clique encore pour revenir à la version d'avant.", "good");
+}
+
+function scheduleSave() {
+  if (state.saveTimer) {
+    clearTimeout(state.saveTimer);
+  }
+  state.saveTimer = setTimeout(() => {
+    state.saveTimer = null;
+    saveCurrent().catch(() => {});
+  }, 1500);
+}
+
+async function onStop() {
+  await api("stop_app");
+}
+
+async function onExport() {
+  await saveCurrent();
+  const text = await api("export_bexe", state.app);
+  const copied = await copyText(text);
+  if (copied) {
+    setMsg("Copié. Ouvre Bexe, touche Réponse IA, puis Créer l'EXE.", "good");
+  } else {
+    setMsg("Copie impossible.", "err");
+  }
+}
+
+async function onApplyAI() {
+  await applyAI($("aiText").value);
+}
+
+async function onAsk() {
+  await saveCurrent();
+  const text = await api("ask_ai", state.app, $("changeText").value);
+  const copied = await copyText(text);
+  if (copied) {
+    setMsg("Demande copiée. Colle-la à ton IA.", "good");
+  } else {
+    $("aiText").value = text;
+    showTab("ai");
+    $("aiText").select();
+    setMsg("Copie automatique impossible : copie le texte affiché.", "err");
+  }
+}
+
+async function onReply() {
+  let text = "";
+  try {
+    text = await navigator.clipboard.readText();
+  } catch (e) {
+    text = "";
+  }
+  if (!text.trim()) {
+    showTab("ai");
+    $("aiText").focus();
+    setMsg("Lecture du presse-papiers impossible : colle la réponse dans l'onglet IA.", "");
+    return;
+  }
+  await applyAI(text);
+}
+
+async function onCopyConsole() {
+  const text = $("consoleBox").textContent;
+  if (!text.trim()) {
+    setMsg("La console est vide.", "");
+    return;
+  }
+  const copied = await copyText(text);
+  if (copied) {
+    setMsg("Console copiée.", "good");
+  } else {
+    setMsg("Copie impossible.", "err");
+  }
+}
+
+async function onFolder() {
+  await api("open_folder", state.app);
+}
+
+async function onPrepare() {
+  await api("prepare_python");
+  setMsg("Préparation de Python...", "");
+}
+
+async function applyAI(text) {
+  const r = await api("parse_ai", text);
+  let target = state.app;
+  const wanted = r.NOM ? r.NOM.trim() : "";
+  if (NAME_OK.test(wanted)) {
+    target = wanted;
+  }
+  const exists = state.apps.includes(target);
+  const question = exists
+    ? "Remplacer le code de " + target + " par la réponse IA ?"
+    : "Créer l'application " + target + " avec la réponse IA ?";
+  if (!confirm(question)) {
+    return;
+  }
+  await saveCurrent();
+  if (!exists) {
+    await api("new_app", target);
+  }
+  await api("snapshot_app", target);
+  const data = {
+    py: r.PYTHON,
+    html: r.HTML ? r.HTML : "",
+    reqs: r.BIBLIOTHEQUES ? r.BIBLIOTHEQUES : "",
+    config: {
+      hidden: r.HIDDEN ? r.HIDDEN : "",
+      extra: r.ARGUMENTS ? r.ARGUMENTS : "",
+      onefile: r.ONEFILE ? /oui/i.test(r.ONEFILE) : true,
+      windowed: r.WINDOWED ? /oui/i.test(r.WINDOWED) : true
+    }
+  };
+  await api("save_app", target, data);
+  const s = await api("get_state");
+  refreshApps(s.apps, target);
+  await loadApp(target);
+  $("aiText").value = "";
+  showTab("py");
+  const notes = r._notes ? r._notes : [];
+  if (notes.length > 0) {
+    setMsg("Champs remplis pour " + target + ". Corrections automatiques : " + notes.join(" ; ") + ".", "good");
+  } else {
+    setMsg("Champs remplis pour " + target + ". Clique sur Lancer.", "good");
+  }
+}
+
+function applyEnv(d) {
+  const running = Boolean(d.running);
+  const busy = Boolean(d.env_busy);
+  const pill = $("envPill");
+  if (busy) {
+    pill.textContent = "Python portable : préparation...";
+    pill.className = "pill busy";
+  } else if (d.env_ready) {
+    pill.textContent = "Python portable : prêt";
+    pill.className = "pill ready";
+  } else {
+    pill.textContent = "Python portable : absent";
+    pill.className = "pill";
+  }
+  $("prepareBtn").hidden = d.env_ready ? true : busy;
+  $("runBtn").disabled = running ? true : busy ? true : !d.env_ready;
+  $("stopBtn").disabled = !running;
+}
+
+async function poll() {
+  if (state.polling) {
+    return;
+  }
+  state.polling = true;
+  try {
+    const d = await api("poll", state.next, state.epoch);
+    const box = $("consoleBox");
+    if (d.epoch !== state.epoch) {
+      box.textContent = "";
+      state.epoch = d.epoch;
+    }
+    if (d.lines.length > 0) {
+      box.textContent += d.lines.join(NL) + NL;
+      box.scrollTop = box.scrollHeight;
+    }
+    state.next = d.next;
+    applyEnv(d);
+  } catch (e) {
+    state.polling = false;
+  }
+  state.polling = false;
+}
+
+function bind() {
+  $("appSelect").addEventListener("change", () => guarded(onSelectApp));
+  $("newBtn").addEventListener("click", () => guarded(onNew));
+  $("saveBtn").addEventListener("click", () => guarded(onSave));
+  $("runBtn").addEventListener("click", () => guarded(onRun));
+  $("stopBtn").addEventListener("click", () => guarded(onStop));
+  $("exportBtn").addEventListener("click", () => guarded(onExport));
+  $("folderBtn").addEventListener("click", () => guarded(onFolder));
+  $("prepareBtn").addEventListener("click", () => guarded(onPrepare));
+  $("aiApplyBtn").addEventListener("click", () => guarded(onApplyAI));
+  $("askBtn").addEventListener("click", () => guarded(onAsk));
+  $("undoBtn").addEventListener("click", () => guarded(onUndo));
+  ["pyText", "htmlText", "reqsText", "hiddenInput", "extraInput", "onefileChk", "windowedChk"].forEach((id) => {
+    $(id).addEventListener("input", scheduleSave);
+    $(id).addEventListener("change", scheduleSave);
+  });
+  $("copyConsoleBtn").addEventListener("click", () => guarded(onCopyConsole));
+  $("askTopBtn").addEventListener("click", () => guarded(onAsk));
+  $("replyTopBtn").addEventListener("click", () => guarded(onReply));
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => showTab(tab.dataset.tab));
+  });
+  ["pyText", "htmlText", "reqsText"].forEach((id) => {
+    $(id).addEventListener("keydown", (event) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        const ta = event.target;
+        ta.setRangeText("    ", ta.selectionStart, ta.selectionEnd, "end");
+      }
+    });
+  });
+}
+
+async function init() {
+  if (state.ready) {
+    return;
+  }
+  if (state.starting) {
+    return;
+  }
+  if (!(window.pywebview && window.pywebview.api && typeof window.pywebview.api.get_state === "function")) {
+    return;
+  }
+  state.starting = true;
+  try {
+    const s = await api("get_state");
+    refreshApps(s.apps, s.last);
+    await loadApp(s.last);
+    $("info").textContent = "Données : " + s.data_dir + " - Python " + s.python_version;
+    state.ready = true;
+    state.timer = setInterval(poll, 400);
+    poll();
+  } catch (e) {
+    state.starting = false;
+    setMsg(e && e.message ? e.message : String(e), "err");
+  }
+}
+
+bind();
+window.addEventListener("pywebviewready", init);
+document.addEventListener("DOMContentLoaded", () => {
+  init();
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries += 1;
+    if (state.ready ? true : tries > 150) {
+      clearInterval(timer);
+      return;
+    }
+    init();
+  }, 100);
+});
+</script>
+</body>
+</html>
